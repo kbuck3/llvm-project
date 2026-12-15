@@ -1,0 +1,47 @@
+== The program's own counters (prog.bss map)
+[{
+        "value": {
+            ".bss": [{
+                    "calls": 10
+                },{
+                    "threes": 4
+                },{
+                    "others": 6
+                }
+            ]
+        }
+    }
+]
+== Coverage (llvm-cov show)
+    1|       |// Count the getpid() calls made by processes named "covdemo", and how many
+    2|       |// of them are a multiple of three.
+    3|       |#define SEC(name) __attribute__((section(name), used))
+    4|       |
+    5|       |static long (*bpf_get_current_comm)(void *buf, unsigned int size) = (void *)16;
+    6|       |
+    7|       |long calls, threes, others;
+    8|       |
+    9|     47|static int is_demo(const char *comm) {
+   10|     47|  const char name[] = "covdemo";
+   11|    128|  for (int i = 0; i < sizeof(name); i++)
+   12|    118|    if (comm[i] != name[i])
+   13|     37|      return 0;
+   14|     10|  return 1;
+   15|     47|}
+   16|       |
+   17|       |SEC("tp/syscalls/sys_enter_getpid")
+   18|     47|int count_getpid(void *ctx) {
+   19|     47|  char comm[16];
+   20|     47|  bpf_get_current_comm(comm, sizeof(comm));
+   21|     47|  if (!is_demo(comm))
+   22|     37|    return 0;
+   23|     10|  long n = __sync_fetch_and_add(&calls, 1);
+   24|     10|  if (n % 3 == 0)
+   25|      4|    __sync_fetch_and_add(&threes, 1);
+   26|      6|  else
+   27|      6|    __sync_fetch_and_add(&others, 1);
+   28|     10|  return 0;
+   29|     47|}
+   30|       |
+   31|       |char LICENSE[] SEC("license") = "GPL";
+
